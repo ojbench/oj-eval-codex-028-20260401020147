@@ -34,8 +34,9 @@ struct RankComp {
 };
 
 unordered_map<string, int> name2idx; // name -> index in students
-set<int, RankComp> ranking;           // set of indices with custom comparator
+set<int, RankComp> ranking;           // dynamic ranking order (updated on UPDATE)
 vector<int> index2rank;               // cached rank per index after FLUSH/START
+vector<int> last_order;               // cached leaderboard order (indices) after FLUSH/START
 
 int main() {
     ios::sync_with_stdio(false);
@@ -73,8 +74,13 @@ int main() {
                 for (int i = 0; i < n; ++i) ranking.insert(i);
                 // build cached ranks
                 index2rank.assign(students.size(), 0);
+                last_order.clear();
+                last_order.reserve(ranking.size());
                 int r = 1;
-                for (int idx : ranking) index2rank[idx] = r++;
+                for (int idx : ranking) {
+                    index2rank[idx] = r++;
+                    last_order.push_back(idx);
+                }
                 started = true;
             } else {
                 // START appears only once per statement, per problem guarantee
@@ -103,13 +109,18 @@ int main() {
             if (started) {
                 // rebuild cached ranks from current ranking
                 index2rank.assign(students.size(), 0);
+                last_order.clear();
+                last_order.reserve(ranking.size());
                 int r = 1;
-                for (int idx : ranking) index2rank[idx] = r++;
+                for (int idx : ranking) {
+                    index2rank[idx] = r++;
+                    last_order.push_back(idx);
+                }
             }
         } else if (cmd == "PRINTLIST") {
             if (!started) continue; // before start, likely no output required
-            // Output N lines in current ranking order with cached ranks
-            for (int idx : ranking) {
+            // Output N lines in last flushed order with cached ranks, but data can reflect updates
+            for (int idx : last_order) {
                 const Student &st = students[idx];
                 int rank_val = 0;
                 if (idx < (int)index2rank.size()) rank_val = index2rank[idx];
@@ -141,4 +152,3 @@ int main() {
 
     return 0;
 }
-
